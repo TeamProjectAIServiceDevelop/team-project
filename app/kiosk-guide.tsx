@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type ReactNode, type RefObject } from "react";
 import type { Guide, Lang, Menu, MenuItem, Step } from "@/lib/guide";
 import { captureFrame, frameFromFile, type Frame } from "./frame";
 import { useLiveCamera } from "./live-camera";
@@ -32,15 +32,16 @@ const TEXT = {
     micUnsupported: "주문할 메뉴를 아래 칸에 적어 주세요.",
     startLive: "📹 카메라로 비추기",
     startLiveSub: "비추기만 하면 바로 알려 드려요",
-    startPhoto: "📷 사진 찍어서 보기",
-    startPhotoSub: "한 장씩 찍어서 천천히",
+    startPhoto: "📷 사진으로 보기",
+    startPhotoSub: "찍거나 앨범에서 골라서 한 장씩",
     livePoint: "키오스크 화면을 비춰 주세요. 화면을 보고 바로 알려 드려요.",
     holdStill: "휴대폰을 잠시 멈춰 주세요.",
     cameraError: "카메라를 열 수 없어요. 카메라 사용을 허용한 뒤 다시 시도해 주세요.",
     retryCamera: "다시 시도",
     thinking: "화면을 보고 있어요. 잠시만 기다려 주세요.",
-    photoPoint: "키오스크 화면을 사진으로 찍어 주세요.",
+    photoPoint: "키오스크 화면을 찍거나, 앨범에서 사진을 골라 주세요.",
     photoTake: "📷 사진 찍기",
+    photoAlbum: "🖼️ 앨범에서 고르기",
     photoNext: "📷 다음 화면 찍기",
     photoRetake: "📷 다시 찍기",
     photoThinking: "사진을 보고 있어요. 잠시만 기다려 주세요.",
@@ -79,15 +80,16 @@ const TEXT = {
     micUnsupported: "Please type what you'd like to order below.",
     startLive: "📹 Point the camera",
     startLiveSub: "Just point and I'll guide you",
-    startPhoto: "📷 Take photos",
-    startPhotoSub: "One photo at a time",
+    startPhoto: "📷 Use a photo",
+    startPhotoSub: "Take one or pick from your album",
     livePoint: "Point at the kiosk screen. I'll guide you as soon as I see it.",
     holdStill: "Please hold your phone still.",
     cameraError: "Can't open the camera. Allow camera access and try again.",
     retryCamera: "Try again",
     thinking: "Looking at the screen. One moment, please.",
-    photoPoint: "Take a photo of the kiosk screen.",
+    photoPoint: "Take a photo of the kiosk screen, or pick one from your album.",
     photoTake: "📷 Take a photo",
+    photoAlbum: "🖼️ Choose from album",
     photoNext: "📷 Photo of next screen",
     photoRetake: "📷 Retake",
     photoThinking: "Looking at the photo. One moment, please.",
@@ -132,7 +134,8 @@ export function KioskGuide() {
   const [menuBusy, setMenuBusy] = useState(false);
   const [menuError, setMenuError] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
+  const albumRef = useRef<HTMLInputElement>(null);
   // 영상 가로/세로 비율. 영상이 열리기 전에는 세로로 든 휴대폰 비율로 둔다.
   const [videoAspect, setVideoAspect] = useState(3 / 4);
   const lastSpoken = useRef("");
@@ -321,11 +324,17 @@ export function KioskGuide() {
     }
   }
 
-  // 사진 모드: 휴대폰이 사진 찍기와 갤러리 고르기 중 하나를 묻는다.
-  function takePhoto() {
+  // 사진 모드: 카메라로 바로 찍거나, 앨범에서 이미 있는 사진을 고른다.
+  function takePhoto(from: "camera" | "album") {
     if (busy) return;
     stopSpeaking();
-    fileRef.current?.click();
+    (from === "camera" ? cameraRef : albumRef).current?.click();
+  }
+
+  function pickFile(e: ChangeEvent<HTMLInputElement>) {
+    void onPhoto(e.target.files?.[0]);
+    // 같은 사진을 다시 골라도 onChange가 오도록 비운다.
+    e.target.value = "";
   }
 
   async function onPhoto(file: File | undefined) {
@@ -575,15 +584,25 @@ export function KioskGuide() {
             )}
           </PhotoBox>
         ) : (
-          <button
-            type="button"
-            onClick={takePhoto}
-            className="mx-4 mt-20 flex min-h-0 flex-1 flex-col items-center justify-center gap-4 rounded-3xl border-4 border-dashed border-white/40 text-2xl font-bold text-zinc-200"
-          >
-            <span className="text-8xl" aria-label={t.photoTake}>
-              📷
-            </span>
-          </button>
+          // 처음에는 두 가지 방법만 크게 보여 준다: 지금 찍기, 앨범에서 고르기(미리 찍어 둔 사진·받은 사진).
+          <div className="mx-4 mt-20 flex min-h-0 flex-1 flex-col gap-4">
+            <button
+              type="button"
+              onClick={() => takePhoto("camera")}
+              className="flex flex-1 flex-col items-center justify-center gap-2 rounded-3xl bg-yellow-400 text-3xl font-black text-zinc-900"
+            >
+              <span className="text-7xl">📷</span>
+              {t.photoTake.replace("📷 ", "")}
+            </button>
+            <button
+              type="button"
+              onClick={() => takePhoto("album")}
+              className="flex flex-1 flex-col items-center justify-center gap-2 rounded-3xl bg-white text-3xl font-black text-zinc-900"
+            >
+              <span className="text-7xl">🖼️</span>
+              {t.photoAlbum.replace("🖼️ ", "")}
+            </button>
+          </div>
         )}
         <BottomPanel>
           {guiding && <StepOrder steps={guide.steps} t={t} />}
@@ -600,37 +619,42 @@ export function KioskGuide() {
               <Feedback key={guide.message} guide={guide} goal={goal} lang={lang} mode="photo" t={t} />
             </div>
           )}
-          <div className="mt-4 flex flex-col gap-3">
-            <button
-              type="button"
-              onClick={takePhoto}
-              disabled={busy}
-              className="h-20 rounded-2xl bg-yellow-400 text-3xl font-black text-zinc-900 disabled:opacity-50"
-            >
-              {guide ? t.photoNext : error ? t.photoRetake : t.photoTake}
-            </button>
-            {guiding && (
+          {/* 처음 화면은 위의 두 큰 버튼으로 고르므로, 사진을 한 장 보낸 뒤부터 아래 버튼을 보여 준다. */}
+          {shown && (
+            <div className="mt-4 flex flex-col gap-3">
               <button
                 type="button"
-                onClick={() => say(guide.message)}
-                className="h-16 rounded-2xl bg-white/15 text-2xl font-bold"
+                onClick={() => takePhoto("camera")}
+                disabled={busy}
+                className="h-20 rounded-2xl bg-yellow-400 text-3xl font-black text-zinc-900 disabled:opacity-50"
               >
-                {t.replay}
+                {guide ? t.photoNext : error ? t.photoRetake : t.photoTake}
               </button>
-            )}
-          </div>
+              <div className={`grid gap-3 ${guiding ? "grid-cols-2" : "grid-cols-1"}`}>
+                <button
+                  type="button"
+                  onClick={() => takePhoto("album")}
+                  disabled={busy}
+                  className="h-16 rounded-2xl bg-white/15 text-xl font-bold disabled:opacity-50"
+                >
+                  {t.photoAlbum}
+                </button>
+                {guiding && (
+                  <button
+                    type="button"
+                    onClick={() => say(guide.message)}
+                    className="h-16 rounded-2xl bg-white/15 text-xl font-bold"
+                  >
+                    {t.replay}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
         </BottomPanel>
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={(e) => {
-            void onPhoto(e.target.files?.[0]);
-            // 같은 사진을 다시 골라도 onChange가 오도록 비운다.
-            e.target.value = "";
-          }}
-        />
+        {/* capture가 있으면 카메라가 바로 열리고, 없으면 휴대폰 앨범(사진 보관함)이 열린다. PC에서는 둘 다 파일 선택 창이다. */}
+        <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={pickFile} />
+        <input ref={albumRef} type="file" accept="image/*" className="hidden" onChange={pickFile} />
       </div>
     );
   }
