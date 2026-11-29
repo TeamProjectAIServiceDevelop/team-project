@@ -28,6 +28,19 @@ export function captureFrame(video: HTMLVideoElement): Frame {
   return draw(video, video.videoWidth, video.videoHeight);
 }
 
+/**
+ * 휴대폰으로 찍거나 갤러리에서 고른 사진을 실시간 캡처와 같은 크기(28의 배수, 약 98만 픽셀)로 맞춘다.
+ * createImageBitmap은 사진의 회전 정보(EXIF)를 반영해서, 세로로 찍은 사진이 눕지 않는다.
+ */
+export async function frameFromFile(file: File): Promise<Frame> {
+  const bitmap = await createImageBitmap(file);
+  try {
+    return draw(bitmap, bitmap.width, bitmap.height);
+  } finally {
+    bitmap.close();
+  }
+}
+
 // 화면 변화 감지용 축소 흑백 이미지. 매번 AI에 보내지 않고 이것끼리 비교해서 바뀐 장면만 보낸다.
 const SIG_WIDTH = 32;
 const SIG_HEIGHT = 18;
