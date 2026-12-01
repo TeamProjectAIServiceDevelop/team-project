@@ -14,7 +14,6 @@ import {
   type GuideRequest,
   type Step,
 } from "@/lib/guide";
-import { DEMO, findDemoGuide, recordDemoCase } from "@/lib/demo";
 import { AiError, chat } from "@/lib/ollama";
 
 const MOCK = process.env.KIOSK_AI_MOCK === "1";
@@ -27,21 +26,6 @@ export async function POST(request: Request) {
 
   if (MOCK) return Response.json(mockGuide(req));
 
-  if (DEMO) {
-    const saved = await findDemoGuide(req);
-    if (saved) return Response.json(saved);
-    const guide = await runModel(req);
-    if (guide instanceof Response) return guide;
-    await recordDemoCase(req, guide);
-    return Response.json(guide);
-  }
-
-  const guide = await runModel(req);
-  return guide instanceof Response ? guide : Response.json(guide);
-}
-
-/** 모델로 안내를 만든다. 사용자에게 바로 돌려줄 오류는 Response로 돌려준다. */
-async function runModel(req: GuideRequest): Promise<Guide | Response> {
   // 1단계: 이 화면에서 누를 버튼과 순서를 정한다.
   let content: string;
   try {
@@ -55,15 +39,15 @@ async function runModel(req: GuideRequest): Promise<Guide | Response> {
   if (!guide) {
     return Response.json({ error: "화면을 잘 읽지 못했어요. 다시 비춰 주세요." }, { status: 502 });
   }
-  if (guide.steps.length === 0) return guide;
+  if (guide.steps.length === 0) return Response.json(guide);
 
   // 2단계: 고른 버튼들의 위치를 한 번에 찾는다. 실패해도 음성 안내는 할 수 있으니 상자 없이 돌려준다.
   try {
     const located = await chat(buildLocateMessages(req.image, guide.steps));
     // 3단계: 첫 버튼의 상자 안에 정말 그 버튼이 있는지 확인한다.
-    return await verify(attachBoxes(guide, located, req.width, req.height), req);
+    return Response.json(await verify(attachBoxes(guide, located, req.width, req.height), req));
   } catch (e) {
-    if (e instanceof AiError) return guide;
+    if (e instanceof AiError) return Response.json(guide);
     throw e;
   }
 }
