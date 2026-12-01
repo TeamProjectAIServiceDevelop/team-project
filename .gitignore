@@ -47,3 +47,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# 데모 모드: 모델이 답한 사진 임시 기록
+/demo/_new/
