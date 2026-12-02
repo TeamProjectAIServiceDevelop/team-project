@@ -618,11 +618,11 @@ export function KioskGuide() {
           <p
             role={error ? "alert" : undefined}
             aria-live="polite"
-            className={`text-[1.75rem] font-black leading-snug ${guiding ? "text-yellow-300" : "text-white"}`}
+            className={`break-keep text-[1.75rem] font-black leading-snug ${guiding ? "text-yellow-300" : "text-white"}`}
           >
             {photoCaption()}
           </p>
-          {guiding && !guide.done && <p className="mt-1 text-xl text-zinc-300">{t.photoNextHint}</p>}
+          {guiding && !guide.done && <p className="mt-1 break-keep text-xl text-zinc-300">{t.photoNextHint}</p>}
           {guiding && (
             <div className="mt-3">
               <Feedback key={guide.message} guide={guide} goal={goal} lang={lang} mode="photo" t={t} />
@@ -644,7 +644,7 @@ export function KioskGuide() {
                   type="button"
                   onClick={() => takePhoto("album")}
                   disabled={busy}
-                  className="h-16 rounded-2xl bg-white/15 text-xl font-bold disabled:opacity-50"
+                  className="h-16 break-keep rounded-2xl bg-white/15 px-2 text-xl font-bold leading-tight disabled:opacity-50"
                 >
                   {t.photoAlbum}
                 </button>
@@ -697,7 +697,7 @@ export function KioskGuide() {
         <p
           role={error || cameraError ? "alert" : undefined}
           aria-live="polite"
-          className={`text-[1.75rem] font-black leading-snug ${guiding ? "text-yellow-300" : "text-white"}`}
+          className={`break-keep text-[1.75rem] font-black leading-snug ${guiding ? "text-yellow-300" : "text-white"}`}
         >
           {liveCaption()}
         </p>
@@ -896,22 +896,25 @@ function Feedback({ guide, goal, lang, mode, t }: { guide: Guide; goal: string; 
 
   if (sent) return <p className="text-center text-xl opacity-80">{t.feedbackThanks}</p>;
   return (
-    <div className="flex items-center gap-2">
+    // 좁은 휴대폰에서는 질문이 한 줄을 쓰고 두 버튼이 아래 줄로 내려간다. 한 줄에 억지로 넣으면 버튼이 화면 밖으로 밀렸다.
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
       <span className="shrink-0 text-lg opacity-80">{t.feedbackAsk}</span>
-      <button
-        type="button"
-        onClick={() => send(true)}
-        className="h-12 flex-1 whitespace-nowrap rounded-xl bg-white/15 text-lg font-bold"
-      >
-        {t.feedbackGood}
-      </button>
-      <button
-        type="button"
-        onClick={() => send(false)}
-        className="h-12 flex-1 whitespace-nowrap rounded-xl bg-white/15 text-lg font-bold"
-      >
-        {t.feedbackBad}
-      </button>
+      <div className="flex min-w-60 flex-1 gap-2">
+        <button
+          type="button"
+          onClick={() => send(true)}
+          className="h-12 flex-1 whitespace-nowrap rounded-xl bg-white/15 text-lg font-bold"
+        >
+          {t.feedbackGood}
+        </button>
+        <button
+          type="button"
+          onClick={() => send(false)}
+          className="h-12 flex-1 whitespace-nowrap rounded-xl bg-white/15 text-lg font-bold"
+        >
+          {t.feedbackBad}
+        </button>
+      </div>
     </div>
   );
 }
