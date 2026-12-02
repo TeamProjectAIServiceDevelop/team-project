@@ -936,7 +936,8 @@ function AnnotatedShot({ shot, steps, t, badge }: { shot: Frame; steps: Step[]; 
       <img src={shot.dataUrl} alt="" className="absolute inset-0 h-full w-full" />
       <div className="absolute inset-0 bg-black/30" />
       {badge && (
-        <span className="absolute left-2 top-2 rounded-full bg-black/60 px-2.5 py-0.5 text-sm text-white">
+        // 키오스크 상단 탭은 자주 누를 곳이라, 표시를 사진 아래쪽 구석에 둬서 가리지 않는다.
+        <span className="absolute bottom-2 left-2 rounded-full bg-black/60 px-2.5 py-0.5 text-sm text-white">
           📷 {t.snapshot}
         </span>
       )}
@@ -952,8 +953,12 @@ function AnnotatedShot({ shot, steps, t, badge }: { shot: Frame; steps: Step[]; 
 function StepMark({ box, n, label }: { box: NonNullable<Step["box"]>; n: number; label: string }) {
   const color = STEP_COLORS[n - 1] ?? STEP_COLORS[STEP_COLORS.length - 1];
   const first = n === 1;
-  // 상자가 사진 위쪽 끝에 붙어 있으면 번호와 글자를 상자 안쪽·아래로 옮겨 잘리지 않게 한다.
-  const nearTop = box.top < 0.08;
+  // 버튼을 가리지 않도록 상자는 테두리만 그리고, 번호·설명은 상자 밖(아래)에 작게 붙인다.
+  // 큰 말풍선과 번호를 상자 위에 얹었더니 작은 버튼은 누를 곳이 묻혔다.
+  // 상자가 사진 아래쪽 끝에 있으면 설명을 위에, 좌우 끝에 있으면 그쪽에 맞춰 잘리지 않게 한다.
+  const nearBottom = box.top + box.height > 0.88;
+  const center = box.left + box.width / 2;
+  const align = center < 0.25 ? "left-0" : center > 0.75 ? "right-0" : "left-1/2 -translate-x-1/2";
   return (
     <div
       className="absolute"
@@ -964,31 +969,19 @@ function StepMark({ box, n, label }: { box: NonNullable<Step["box"]>; n: number;
         height: `${box.height * 100}%`,
       }}
     >
-      {first && (
-        <div className="absolute -inset-1 animate-ping rounded-lg border-4 opacity-60" style={{ borderColor: color }} />
-      )}
       <div
-        className={`absolute -inset-1 rounded-lg ${first ? "border-4 bg-white/10" : "border-[3px] border-dashed"}`}
-        style={{ borderColor: color }}
+        className={`absolute -inset-0.5 rounded-md ${first ? "border-[3px]" : "border-2 border-dashed"}`}
+        style={{ borderColor: color, boxShadow: first ? "0 0 0 1px rgba(255,255,255,0.7)" : undefined }}
       />
       <span
-        className={`absolute flex items-center justify-center rounded-full font-black text-white shadow-lg ring-2 ring-white ${
-          first ? "h-10 w-10 text-2xl" : "h-8 w-8 text-lg"
-        } ${nearTop ? "-left-2 top-1" : "-left-3 -top-4"}`}
+        className={`absolute ${align} flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-sm font-bold text-white shadow ${
+          nearBottom ? "bottom-full mb-1.5" : "top-full mt-1.5"
+        }`}
         style={{ backgroundColor: color }}
       >
-        {n}
+        {nearBottom ? "▼" : "▲"} {n}
+        {label && <span>{label}</span>}
       </span>
-      {label && (
-        <span
-          className={`absolute left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-3 py-1 text-lg font-bold text-white ${
-            nearTop ? "top-full mt-2" : "bottom-full mb-2"
-          }`}
-          style={{ backgroundColor: color }}
-        >
-          {nearTop ? "▲" : "▼"} {label}
-        </span>
-      )}
     </div>
   );
 }
