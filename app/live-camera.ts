@@ -8,6 +8,7 @@ const CHECK_MS = 500; // 화면을 비교하는 간격
 const MOVING = 10; // 직전 비교보다 이만큼 달라지면 휴대폰이 움직이는 중
 const CHANGED = 14; // 마지막으로 분석한 장면보다 이만큼 달라지면 새 장면
 const STEADY_CHECKS = 2; // 이만큼 연속으로 멈춰 있어야 보낸다
+const SHAKY_CHECKS = 5; // 이만큼 연속(2초 넘게) 움직여야 "멈춰 주세요"를 띄운다. 손에 든 휴대폰의 잠깐 흔들림마다 띄우면 너무 잦았다
 const SAME_RATIO = 0.05; // 바뀐 부분이 화면의 5% 이하면 같은 장면으로 보고 지금 안내를 그대로 둔다(흔들림 표시도, 다시 분석도 안 함)
 
 type Options = {
@@ -36,6 +37,7 @@ export function useLiveCamera(videoRef: RefObject<HTMLVideoElement | null>, { en
     if (!enabled) return;
     let previous: Uint8Array | null = null;
     let steady = 0;
+    let shaky = 0;
     const id = setInterval(() => {
       const video = videoRef.current;
       if (!video) return;
@@ -44,7 +46,8 @@ export function useLiveCamera(videoRef: RefObject<HTMLVideoElement | null>, { en
       const isMoving =
         previous === null || (difference(sig, previous) > MOVING && changedRatio(sig, previous) > SAME_RATIO);
       previous = sig;
-      setMoving(isMoving);
+      shaky = isMoving ? shaky + 1 : 0;
+      setMoving(shaky >= SHAKY_CHECKS);
       steady = isMoving ? 0 : steady + 1;
       if (steady < STEADY_CHECKS || busyRef.current) return;
       const last = lastSent.current;
