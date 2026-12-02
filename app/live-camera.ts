@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { captureFrame, difference, signature, type Frame } from "./frame";
+import { captureFrame, changedRatio, difference, signature, type Frame } from "./frame";
 
 // 아래 값은 실제 매장에서 다시 맞춰야 한다. 단위는 축소 흑백 이미지의 평균 밝기 차이(0~255).
 const CHECK_MS = 500; // 화면을 비교하는 간격
 const MOVING = 10; // 직전 비교보다 이만큼 달라지면 휴대폰이 움직이는 중
 const CHANGED = 14; // 마지막으로 분석한 장면보다 이만큼 달라지면 새 장면
 const STEADY_CHECKS = 2; // 이만큼 연속으로 멈춰 있어야 보낸다
+const SAME_RATIO = 0.05; // 바뀐 부분이 화면의 5% 이하면 같은 장면으로 보고 지금 안내를 그대로 둔다(흔들림 표시도, 다시 분석도 안 함)
 
 type Options = {
   enabled: boolean;
@@ -40,12 +41,14 @@ export function useLiveCamera(videoRef: RefObject<HTMLVideoElement | null>, { en
       if (!video) return;
       const sig = signature(video);
       if (!sig) return;
-      const isMoving = previous === null || difference(sig, previous) > MOVING;
+      const isMoving =
+        previous === null || (difference(sig, previous) > MOVING && changedRatio(sig, previous) > SAME_RATIO);
       previous = sig;
       setMoving(isMoving);
       steady = isMoving ? 0 : steady + 1;
       if (steady < STEADY_CHECKS || busyRef.current) return;
-      if (lastSent.current && difference(sig, lastSent.current) <= CHANGED) return;
+      const last = lastSent.current;
+      if (last && (difference(sig, last) <= CHANGED || changedRatio(sig, last) <= SAME_RATIO)) return;
       lastSent.current = sig;
       onSceneRef.current(captureFrame(video));
     }, CHECK_MS);

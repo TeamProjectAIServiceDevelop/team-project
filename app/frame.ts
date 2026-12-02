@@ -61,6 +61,15 @@ export function signature(video: HTMLVideoElement): Uint8Array | null {
   return gray;
 }
 
+const PIXEL_CHANGED = 24; // 한 칸의 밝기가 이만큼(0~255) 넘게 달라지면 바뀐 칸으로 센다. 카메라 잡음은 이보다 작다.
+
+/** 두 축소 이미지에서 바뀐 칸의 비율(0~1). 손가락이 한쪽 끝에 들어오는 정도는 작게 나온다. */
+export function changedRatio(a: Uint8Array, b: Uint8Array): number {
+  let changed = 0;
+  for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > PIXEL_CHANGED) changed++;
+  return changed / a.length;
+}
+
 /** 두 축소 이미지의 평균 밝기 차이(0~255). 클수록 많이 달라진 것이다. */
 export function difference(a: Uint8Array, b: Uint8Array): number {
   let sum = 0;

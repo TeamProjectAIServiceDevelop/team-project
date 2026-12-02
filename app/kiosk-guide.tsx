@@ -446,7 +446,8 @@ export function KioskGuide() {
 
   if (phase === "goal") {
     return (
-      <div className="mx-auto flex h-dvh w-full max-w-md flex-col bg-zinc-950 px-5 pb-6 pt-6 text-white">
+      // 세로가 짧은 휴대폰(Safari 주소창·도구막대 포함)에서는 칸을 찌그러뜨리지 않고 스크롤한다. 찌그러뜨리면 입력 칸과 버튼이 겹쳤다.
+      <div className="mx-auto flex h-dvh w-full max-w-md flex-col overflow-y-auto bg-zinc-950 px-5 pb-6 pt-6 text-white">
         <div className="flex justify-end">
           <div className="flex overflow-hidden rounded-full border border-white/30 text-base">
             {(["ko", "en"] as const).map((l) => (
@@ -463,18 +464,18 @@ export function KioskGuide() {
         </div>
         <h1 className="mt-3 text-4xl font-black leading-tight">{t.goalTitle}</h1>
         <p className="mt-2 text-xl text-zinc-300">{mic.supported ? t.goalHint : t.micUnsupported}</p>
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-5">
+        <div className="flex flex-1 flex-col items-center justify-center gap-5 py-4 [@media(max-height:720px)]:gap-3 [@media(max-height:720px)]:py-3">
           {mic.supported && (
             <button
               type="button"
               onClick={toggleMic}
-              className={`flex h-40 w-40 shrink-0 flex-col items-center justify-center rounded-full text-6xl ${
+              className={`flex h-40 w-40 shrink-0 flex-col items-center justify-center rounded-full text-6xl [@media(max-height:720px)]:h-32 [@media(max-height:720px)]:w-32 [@media(max-height:720px)]:text-4xl ${
                 mic.listening
                   ? "animate-pulse bg-red-600 shadow-[0_0_0_14px_rgba(220,38,38,0.3)]"
                   : "bg-blue-600 shadow-[0_0_0_14px_rgba(37,99,235,0.25)]"
               }`}
             >
-              🎤<span className="mt-1 text-xl font-bold">{mic.listening ? t.micStop : t.micStart}</span>
+              🎤<span className="mt-1 text-xl font-bold [@media(max-height:720px)]:text-base">{mic.listening ? t.micStop : t.micStart}</span>
             </button>
           )}
           <textarea
@@ -487,14 +488,14 @@ export function KioskGuide() {
             aria-label={t.goal}
             rows={2}
             maxLength={200}
-            className={`w-full resize-none rounded-2xl bg-white px-5 py-4 text-center text-3xl font-bold text-zinc-900 placeholder:text-zinc-400 ${
+            className={`w-full shrink-0 resize-none rounded-2xl bg-white px-5 py-4 text-center text-3xl font-bold text-zinc-900 placeholder:text-zinc-400 ${
               goalWarn ? "ring-4 ring-yellow-400" : ""
             }`}
           />
           <button
             type="button"
             onClick={openMenu}
-            className="h-14 w-full rounded-2xl border-2 border-white/40 text-xl font-bold text-zinc-100"
+            className="h-14 w-full shrink-0 rounded-2xl border-2 border-white/40 text-xl font-bold text-zinc-100"
           >
             {t.menuOpen}
           </button>
@@ -504,7 +505,7 @@ export function KioskGuide() {
             {t.goalNeeded}
           </p>
         )}
-        <div className="flex flex-col gap-3">
+        <div className="flex shrink-0 flex-col gap-3">
           <BigButton onClick={startLive} label={t.startLive} sub={t.startLiveSub} tone="bg-yellow-400 text-zinc-900" />
           <BigButton onClick={startPhoto} label={t.startPhoto} sub={t.startPhotoSub} tone="bg-white text-zinc-900" />
         </div>
