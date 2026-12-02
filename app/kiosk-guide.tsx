@@ -12,6 +12,7 @@ type Phase = "goal" | "menu" | "live" | "photo";
 type Mode = "live" | "photo";
 
 const RETRY_MS = 3000; // 실시간 분석이 실패하면 이만큼 쉬었다가 다시 본다
+const HOLD_MS = 5000; // 실시간 안내가 나오면 이만큼은 휴대폰이 흔들려도 그대로 보여 주고 새 사진을 보내지 않는다
 
 const TEXT = {
   ko: {
@@ -129,6 +130,9 @@ export function KioskGuide() {
   // 사진 모드에서 지금 분석 중인 사진. 결과가 오기 전까지 이 사진을 보여 준다.
   const [pending, setPending] = useState<Frame | null>(null);
   const [busy, setBusy] = useState(false);
+  // 실시간 안내를 막 받아서 HOLD_MS 동안 붙잡아 두는 중. 고령자가 읽고 버튼을 찾을 시간을 준다.
+  const [holding, setHolding] = useState(false);
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
   const [menuBusy, setMenuBusy] = useState(false);
@@ -142,7 +146,7 @@ export function KioskGuide() {
   const mic = useSpeechRecognition(lang);
   const live = useLiveCamera(videoRef, {
     enabled: phase === "live" && !cameraError && !guide?.done,
-    busy,
+    busy: busy || holding,
     onScene: askLive,
   });
   const t = TEXT[lang];
@@ -222,6 +226,8 @@ export function KioskGuide() {
 
   function resetGuide() {
     mic.stop();
+    clearTimeout(holdTimer.current);
+    setHolding(false);
     setCameraError(false);
     setGuide(null);
     setShot(null);
@@ -313,6 +319,9 @@ export function KioskGuide() {
     try {
       acceptGuide(await requestGuide(scene), scene);
       setBusy(false);
+      setHolding(true);
+      clearTimeout(holdTimer.current);
+      holdTimer.current = setTimeout(() => setHolding(false), HOLD_MS);
     } catch (e) {
       const message = e instanceof Error && e.message ? e.message : t.failed;
       setError(message);
@@ -369,7 +378,7 @@ export function KioskGuide() {
   // 실시간 자막 한 줄. 지금 무엇을 해야 하는지를 하나만 고른다.
   function liveCaption() {
     if (cameraError) return t.cameraError;
-    if (live.moving) return t.holdStill;
+    if (live.moving && !holding) return t.holdStill;
     if (busy && !error) return t.thinking;
     if (error) return error;
     if (guide) return guide.message;
@@ -661,7 +670,7 @@ export function KioskGuide() {
 
   // 실시간 안내: 카메라가 화면을 채우고, 안내문은 아래에 자막처럼 겹친다.
   // 휴대폰이 움직이면 사진을 걷어 내고 실시간 영상을 보여 준다. 멈추면 바뀐 화면을 다시 분석한다.
-  const guiding = !!guide && !busy && !live.moving && !error;
+  const guiding = !!guide && !busy && (holding || !live.moving) && !error;
   const showMarks = guiding && !!shot && guide.steps.some((s) => s.box);
   return (
     <div className="relative mx-auto flex h-dvh w-full max-w-md flex-col overflow-hidden bg-black text-white">
@@ -681,7 +690,7 @@ export function KioskGuide() {
           </>
         )}
       </CameraBox>
-      {live.moving && !cameraError && <CenterBadge icon="✋" text={t.holdStill} tone="bg-orange-500" />}
+      {live.moving && !holding && !cameraError && <CenterBadge icon="✋" text={t.holdStill} tone="bg-orange-500" />}
       {error && <CenterBadge icon="⚠️" text={t.failedShort} tone="bg-red-600" />}
       <BottomPanel>
         {guiding && <StepOrder steps={guide.steps} t={t} />}
