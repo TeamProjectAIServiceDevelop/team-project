@@ -37,7 +37,7 @@
 ## 구조
 
 ```
-휴대폰(웹) → Vercel(Next.js API) → Cloudflare Tunnel → 3060 PC의 Ollama → Qwen2.5-VL 3B
+휴대폰(웹) → Vercel(Next.js API) → Cloudflare Tunnel → 3060 PC의 Ollama → 학습한 Qwen2.5-VL 3B (`kiosk-3b-button`)
 ```
 
 카메라는 초당 30장이지만 AI는 한 번 답하는 데 몇 초가 걸려서, 장면을 골라 보냅니다.
@@ -91,10 +91,10 @@
 - 피드백 저장(Neon), 사진은 저장 안 함
 - Vercel 배포 (https://kiosson.vercel.app/)
 - **3B QLoRA 학습 (11-26)**: 메가커피 사진 22장으로 학습하고, GGUF로 변환해 Ollama에 `kiosk-3b-button`으로 넣었습니다. 앱 코드는 그대로 두고 확인용 문항에서 이름+위치 정답이 7B 14개에서 32개로 늘었습니다(아래 "파인튜닝 결과").
+- **학습한 3B 서비스 적용 (12-02)**: AI 서버(3060 PC)에 `kiosk-3b-button`을 등록하고 Vercel의 `OLLAMA_MODEL`을 바꿔 다시 배포했습니다. 배포된 앱이 이 모델을 씁니다.
 
 **진행 중**
 
-- 학습한 3B를 서비스에 적용: AI 서버(3060 PC)에 모델을 옮겨 등록하고 Vercel의 `OLLAMA_MODEL`을 바꿔야 합니다. 배포된 앱은 아직 이전 모델을 씁니다.
 - 틀린 안내 거르기: 상자 부분을 잘라 그 버튼이 맞는지 다시 묻는 검증 단계(예/아니오)는 틀린 안내를 21개에서 8개로 줄였지만 맞는 안내도 일부 걸러서, 기본은 꺼 두었습니다(`KIOSK_VERIFY=1`일 때만 동작). 조각의 글자를 읽어 비교하는 방식은 7B가 잘린 한글을 잘 못 읽어서 쓰지 않기로 했습니다.
 - AI 서버: 임시 Tunnel로 연결했고, 고정 주소가 필요합니다.
 
@@ -117,7 +117,7 @@
 
 | 모델 | 버튼 이름 | 이름+위치 | 평균 응답 |
 |---|---|---|---|
-| `qwen2.5vl:7b` (지금 배포된 앱) | 16/41 | 14/41 (34%) | 3.4초 |
+| `qwen2.5vl:7b` (이전 배포 앱) | 16/41 | 14/41 (34%) | 3.4초 |
 | 원본 3B | 13/41 | 11/41 (27%) | 1.8초 |
 | **학습한 3B (`kiosk-3b-button`)** | **32/41** | **32/41 (78%)** | **1.9초** |
 
@@ -139,7 +139,6 @@
 
 | 할 일 | 내용 | 담당 |
 |---|---|---|
-| 학습한 3B 적용 | AI 서버에 `kiosk-3b-button` 등록 → Vercel `OLLAMA_MODEL` 변경 · 재배포 | 이동건 · 정윤서 |
 | 정확도 90% | 다른 매장 사진으로 학습한 3B를 다시 평가, 데이터를 더해 원본 3B부터 다시 QLoRA 학습 | 이동건 |
 | 틀린 안내 거르기 | 검증 단계 개선, 걸러진 안내는 상자 없이 다시 분석 | 공동 |
 | AI 서버 안정화 | 임시 Tunnel 주소 → 고정 주소, 상용 API 비상 경로 마련 | 이동건 |
@@ -192,13 +191,13 @@ Neon 콘솔의 SQL Editor에서 [db/schema.sql](db/schema.sql)을 한 번 실행
 
 ### 휴대폰에서 테스트
 
-휴대폰 카메라는 HTTPS에서만 열립니다. 실기기 테스트는 Vercel 배포 주소(https://kiosson.vercel.app/)로 합니다. Vercel 환경변수의 `OLLAMA_URL`에는 Tunnel 주소를 넣습니다.
+휴대폰 카메라는 HTTPS에서만 열립니다. 실기기 테스트는 Vercel 배포 주소(https://kiosson.vercel.app/)로 합니다. Vercel 환경변수의 `OLLAMA_URL`에는 Tunnel 주소를, `OLLAMA_MODEL`에는 `kiosk-3b-button`을 넣습니다. Tunnel은 `cloudflared tunnel --url http://localhost:11434 --http-host-header="localhost:11434"`로 켭니다(이 옵션이 없으면 Ollama가 403으로 거부합니다).
 
 ## 알려진 한계
 
 - 화면 변화 기준값([app/live-camera.ts](app/live-camera.ts)의 `MOVING`, `CHANGED`)은 추정치라 실제 매장에서 조정해야 합니다.
 - 목업 모드(`KIOSK_AI_MOCK=1`)는 정해진 답만 돌려주므로 실시간 모드에서는 첫 단계 안내만 반복됩니다. 단계 진행은 실제 모델로 확인합니다.
-- 임시 Tunnel 주소는 cloudflared를 다시 켤 때마다 바뀝니다. 바뀌면 Vercel 환경변수를 고치고 다시 배포합니다.
+- 임시 Tunnel 주소는 cloudflared를 다시 켤 때마다 바뀝니다. 바뀌면 Vercel 환경변수를 고치고 다시 배포합니다. 지금 주소는 cloudflared 창의 상자나, 그 PC에서 `http://127.0.0.1:20241/quicktunnel`로 확인합니다.
 - 3B 모델이 사진에 따라 `888…`만 내는 문제가 있었습니다(앱에는 0.1~0.3초 만에 "화면을 잘 읽지 못했어요"). 원인은 Ollama 버전이 아니라 비전 부분(mmproj)을 f16으로 변환한 것이었고, f32로 변환한 `kiosk-3b-button`은 Ollama 0.40.16에서 정상입니다.
 - 지금 데이터는 한 브랜드(메가커피) 키오스크뿐이라, 다른 키오스크에서의 정확도는 아직 확인하지 못했습니다.
 
